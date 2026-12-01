@@ -1,5 +1,7 @@
 # Arrow Bloom audio files
 
+**Status (1 Dec 2026):** in the game: `music-game.mp3` and `music-menu.mp3`. Both originally ended with a fade-out, which would have caused a dip and a jump every time they looped, so each was cut just before its fade on a bar line found by matching the rhythm (game: exactly 40 bars at 75 BPM = 2:08; menu: 1:24) and blended back into its start with a short crossfade for a seamless loop. Both were loudness-matched to a calm -18 LUFS (the game track was quite loud) and re-encoded at 128 kbps, about half the size. Sound effects still use the built-in sounds until you add files from the list below.
+
 Put the files in this folder with **exactly these names**. The game picks up each file it finds. Anything missing falls back to the built-in sound, so you can add them one at a time.
 
 Format: **.mp3**, 44.1 kHz. Trim the silence at the start of every sound effect. This is a calm puzzle, so keep effects soft and pleasant, never harsh. Write down the Pixabay page link for every file you use (in the "Source" column).
