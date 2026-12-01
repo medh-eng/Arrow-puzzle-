@@ -6,14 +6,14 @@
         node tools/build-pack.js 2 31 30    -> levels/pack-02.js (levels 31–60)
 
    For each level it generates many candidate boards from the level recipe, checks each
-   one is solvable, and keeps the hardest (tutorial levels 1–3 keep a gentle one).
+   one is solvable, and keeps the hardest (80 tries per level in pack 1, 160 from pack 2) (tutorial levels 1–3 keep a gentle one).
    After building a new pack, add its <script src="levels/pack-XX.js"> line to index.html. */
 const fs = require('fs'), path = require('path');
 const G = require('../engine/generator.js');
 
 const [pack, first, count] = process.argv.slice(2).map(Number);
 if (!pack || !first || !count) { console.log('usage: node tools/build-pack.js <pack> <firstLevel> <count>'); process.exit(1); }
-const CANDIDATES = 80;
+const CANDIDATES = pack >= 2 ? 160 : 80; // later packs search harder for the toughest board
 
 const out = [], rows = [];
 for (let n = first; n < first + count; n++) {

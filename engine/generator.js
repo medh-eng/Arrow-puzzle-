@@ -44,7 +44,9 @@
     if (n === 1) return { n, W: 5, H: 6, shape: 'rect', minLen: 2, maxLen: 3, limit: 4, cap: 4 };
     if (n === 2) return { n, W: 6, H: 7, shape: 'rect', minLen: 2, maxLen: 4, limit: 8, cap: 5 };
     if (n === 3) return { n, W: 7, H: 9, shape: 'rect', minLen: 3, maxLen: 4, limit: 999, cap: 7 };
-    const shape = n % 3 === 0 ? 'rect' : SHAPES[(n - Math.floor(n / 3) - 3) % SHAPES.length];
+    // from level 31 the small star shape is dropped: boards are at their phone-size limit, so big shapes hold more arrows
+    const S2 = ['heart', 'circle', 'hexagon', 'cross', 'ring', 'clover', 'diamond'];
+    const shape = n % 3 === 0 ? 'rect' : n > 30 ? S2[(n - Math.floor(n / 3)) % S2.length] : SHAPES[(n - Math.floor(n / 3) - 3) % SHAPES.length];
     const W = Math.min(16, 8 + Math.floor(n / 3) + (shape === 'rect' ? 0 : 2));
     return {
       n, W, H: shape === 'rect' ? Math.min(24, Math.round(W * 1.45)) : Math.min(22, W + 2), shape,

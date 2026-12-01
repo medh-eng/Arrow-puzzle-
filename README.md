@@ -37,17 +37,18 @@ Journey levels are fixed puzzles stored in level packs, so every player gets the
 | Pack | Levels | File |
 |---|---|---|
 | 1 | 1–30 | `levels/pack-01.js` |
+| 2 | 31–60 | `levels/pack-02.js` |
 
 **To add the next pack** (needs Node.js):
 
 ```
-node tools/build-pack.js 2 31 30
+node tools/build-pack.js 3 61 30
 ```
 
-That writes `levels/pack-02.js` (levels 31–60). Then add one line to `index.html`, under the pack-01 line:
+That writes `levels/pack-03.js` (levels 61–90). Then add one line to `index.html`, under the last pack line:
 
 ```html
-<script src="levels/pack-02.js"></script>
+<script src="levels/pack-03.js"></script>
 ```
 
 When a player finishes the last level in the packs, the game shows a "Pack complete" screen and points them to Daily and Zen until the next pack arrives.
@@ -56,10 +57,10 @@ When a player finishes the last level in the packs, the game shows a "Pack compl
 
 - `engine/generator.js` makes the boards. An arrow is only added if its exit line is empty at that moment, and tails only grow into cells that no later arrow needs as its exit. So the remaining arrow that was added last always has a clear way out, and **no level can get stuck**.
 - Boards are filled from the centre outwards, so outer arrows trap inner ones. That creates long chains of "free this one first".
-- For each level, `tools/build-pack.js` makes 80 candidate boards and keeps the **hardest**: deepest chain, fewest arrows free at the start, and the most and longest arrows. It then checks again that the saved level can be solved.
-- Later packs automatically get bigger boards (up to 16 × 23), longer arrows and more locks and bombs.
+- For each level, `tools/build-pack.js` makes 80 candidate boards (160 from pack 2 on) and keeps the **hardest**: deepest chain, fewest arrows free at the start, and the most and longest arrows. It then checks again that the saved level can be solved.
+- Later packs automatically get bigger boards (up to 16 × 23, the limit for comfortable tapping on a phone), longer arrows and more locks and bombs. From pack 2 the small star shape is dropped, because big shapes hold more arrows.
 
-### Pack 1 at a glance
+### Packs at a glance
 
 | Levels | Board | Arrows | Avg. arrow length (cells) | Free at start | Chain depth |
 |---|---|---|---|---|---|
@@ -67,6 +68,12 @@ When a player finishes the last level in the packs, the game shows a "Pack compl
 | 4–10 | 10×15 to 13×15 | 18–35 | 3.8–5.3 | 4–8 | 7–10 |
 | 11–20 | 12×17 to 16×18 | 21–47 | 4.7–6 | 5–12 | 7–13 |
 | 21–30 | 15×22 to 16×23 | 27–60 | 5.2–7.1 | 6–13 | 7–13 |
+| **31–60 (pack 2)** | 16×18 to 16×23 | 23–56 | 5.1–7.8 | 2–11 | 7–16 |
+
+| Pack | Avg. arrows | Avg. chain depth | Avg. arrow length | Locks | Bombs |
+|---|---|---|---|---|---|
+| 1 | 32 | 9.0 | 5.2 | 42 | 7 |
+| 2 | 38 | 10.9 | 6.3 | 118 | 17 |
 
 ## Roadmap
 
