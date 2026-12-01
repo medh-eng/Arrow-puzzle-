@@ -44,6 +44,7 @@
     if (n === 1) return { n, W: 5, H: 6, shape: 'rect', minLen: 2, maxLen: 3, limit: 4, cap: 4 };
     if (n === 2) return { n, W: 6, H: 7, shape: 'rect', minLen: 2, maxLen: 4, limit: 8, cap: 5 };
     if (n === 3) return { n, W: 7, H: 9, shape: 'rect', minLen: 3, maxLen: 4, limit: 999, cap: 7 };
+    if (n > 60) return bigSpec(n);
     // from level 31 the small star shape is dropped: boards are at their phone-size limit, so big shapes hold more arrows
     const S2 = ['heart', 'circle', 'hexagon', 'cross', 'ring', 'clover', 'diamond'];
     const shape = n % 3 === 0 ? 'rect' : n > 30 ? S2[(n - Math.floor(n / 3)) % S2.length] : SHAPES[(n - Math.floor(n / 3) - 3) % SHAPES.length];
@@ -57,7 +58,26 @@
     };
   }
 
+  /* Levels 61+: big boards (zoom needed), very long winding arrows, trap-maximising placement.
+     Levels 81–90 and every 10th level after that block are "Genius": biggest boards, longest arrows, no bombs. */
+  function bigSpec(n) {
+    const k = (n - 61) % 30, genius = k >= 20, finale = k === 29;
+    const BIG = ['heart', 'circle', 'hexagon', 'clover', 'cross'];
+    const shape = finale ? 'rect' : genius ? (n % 2 ? 'rect' : ['heart', 'circle', 'hexagon'][(n >> 1) % 3]) : (n % 3 === 0 ? 'rect' : BIG[(n - Math.floor(n / 3)) % BIG.length]);
+    const rect = shape === 'rect';
+    const W = finale ? 26 : genius ? (rect ? 24 : 26) : Math.min(22, 18 + Math.floor(k / 5)) + (rect ? 0 : 1);
+    const H = finale ? 36 : rect ? Math.round(W * 1.4) : W + 2;
+    return {
+      n, W, H, shape, genius, limit: 999, greedy: genius ? 16 : 10, spread: .5,
+      minLen: 4, maxLen: genius ? 10 : 9, longP: genius ? .25 : .2, longMin: genius ? 18 : 14, longMax: finale ? 34 : genius ? 30 : 24,
+      cap: finale ? 36 : genius ? 32 : 26, straight: genius ? .55 : .85, hug: genius ? .8 : .5,
+      ice: genius ? .03 : .05, locks: genius ? 3 : 4 + Math.floor(k / 7), chains: genius ? (finale ? 4 : 3) : (k >= 10 ? 1 : 0), chainLen: 3,
+      bombs: genius ? 0 : (n % 3 === 0 ? 1 : 0),
+    };
+  }
+
   function gen(spec, seed) {
+    if (spec.greedy) return gen2(spec, seed);
     const r = mulberry(seed), { W, H } = spec, N = W * H, mask = makeMask(spec.shape, W, H);
     const occ = new Int16Array(N).fill(-1), arrows = [], cells = [];
     for (let i = 0; i < N; i++) if (mask[i]) cells.push(i);
@@ -143,6 +163,112 @@
     return { W, H, shape: spec.shape, mask, occ, arrows, fill: used / cells.length };
   }
 
+  /* Trap-maximising generator (packs 3+). Same safety rule as gen(): an arrow's exit line is empty
+     when it is placed, and tails only grow into cells no later arrow needs as its exit.
+     Among several possible new arrows it keeps the one that blocks the most currently-free arrows,
+     and arrows prefer to wind tightly around their neighbours. */
+  function gen2(spec, seed) {
+    const r = mulberry(seed), { W, H } = spec, N = W * H, mask = makeMask(spec.shape, W, H);
+    const occ = new Int16Array(N).fill(-1), arrows = [], cells = [], owners = Array.from({ length: N }, () => []), blocked = [];
+    for (let i = 0; i < N; i++) if (mask[i]) cells.push(i);
+    const inG = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+    const shuf = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const nbOcc = (x, y) => { let c = 0; for (const [dx, dy] of DIR) { const nx = x + dx, ny = y + dy; if (!inG(nx, ny) || !mask[ny * W + nx] || occ[ny * W + nx] >= 0) c++; } return c; };
+
+    function build(h, minLen, maxLen) {
+      const hx = h % W, hy = (h / W) | 0;
+      for (const di of shuf([0, 1, 2, 3])) {
+        const [dx, dy] = DIR[di], ray = []; let ok = true, x = hx + dx, y = hy + dy;
+        while (inG(x, y)) { const i = y * W + x; if (occ[i] >= 0) { ok = false; break; } ray.push(i); x += dx; y += dy; }
+        if (!ok) continue;
+        const raySet = new Set(ray), bx = hx - dx, by = hy - dy; if (!inG(bx, by)) continue;
+        const b = by * W + bx; if (!mask[b] || occ[b] >= 0 || raySet.has(b)) continue;
+        const long = spec.longP && r() < spec.longP;
+        const L = long ? spec.longMin + Math.floor(r() * (spec.longMax - spec.longMin + 1)) : minLen + Math.floor(r() * (maxLen - minLen + 1)), path = [h, b], inP = new Set(path);
+        let cx = bx, cy = by, pdx = -dx, pdy = -dy;
+        while (path.length < L) {
+          const opts = [];
+          for (const [ex, ey] of DIR) {
+            if (ex === -pdx && ey === -pdy) continue;
+            const nx = cx + ex, ny = cy + ey; if (!inG(nx, ny)) continue;
+            const ni = ny * W + nx; if (!mask[ni] || occ[ni] >= 0 || inP.has(ni) || raySet.has(ni)) continue;
+            opts.push([ex, ey, ni, (ex === pdx && ey === pdy ? spec.straight : 1) * (1 + spec.hug * nbOcc(nx, ny))]);
+          }
+          if (!opts.length) break;
+          let pick = r() * opts.reduce((a, o) => a + o[3], 0), o = opts[0];
+          for (const q of opts) { pick -= q[3]; if (pick <= 0) { o = q; break; } }
+          path.push(o[2]); inP.add(o[2]); cx += o[0]; cy += o[1]; pdx = o[0]; pdy = o[1];
+        }
+        if (path.length < minLen) continue;
+        return { cells: path.reverse(), dir: di, ray };
+      }
+      return null;
+    }
+    const gain = cl => { const s = new Set(); for (const c of cl) for (const id of owners[c]) if (!blocked[id]) s.add(id); return s.size; };
+    function commit(b) {
+      const id = arrows.length;
+      for (const c of b.cells) { occ[c] = id; for (const o of owners[c]) blocked[o]++; }
+      for (const c of b.ray) owners[c].push(id);
+      blocked[id] = 0;
+      arrows.push({ id, cells: b.cells, dir: b.dir, alive: true, ice: 0, lock: -1, key: -1, bomb: 0 });
+    }
+    function fill(minLen, maxLen, G) {
+      const cx0 = (W - 1) / 2, cy0 = (H - 1) / 2;
+      for (;;) {
+        const order = cells.filter(i => occ[i] < 0).map(i => [i, Math.hypot(i % W - cx0, ((i / W) | 0) - cy0) + r() * Math.max(W, H) * (spec.spread ?? .5)]).sort((p, q) => p[1] - q[1]);
+        const cands = [];
+        for (const [h] of order) { const b = build(h, minLen, maxLen); if (b) { cands.push(b); if (cands.length >= G) break; } }
+        if (!cands.length) return;
+        let best = null, bs = -1e9;
+        for (const b of cands) { const sc = gain(b.cells) * 3 - b.cells.length * (spec.lenPenalty ?? 0) + r() * .5; if (sc > bs) { bs = sc; best = b; } }
+        commit(best);
+      }
+    }
+    function grow(cap) {
+      const rayMax = new Int16Array(N).fill(-1);
+      for (let i = 0; i < N; i++) for (const o of owners[i]) if (o > rayMax[i]) rayMax[i] = o;
+      let grew = true;
+      while (grew) {
+        grew = false;
+        for (const a of shuf(arrows.slice())) {
+          if (a.cells.length >= cap) continue;
+          const t = a.cells[0], tx = t % W, ty = (t / W) | 0; let best = -1, bs = -1;
+          for (const [dx, dy] of DIR) {
+            const x = tx + dx, y = ty + dy; if (!inG(x, y)) continue;
+            const i = y * W + x; if (!mask[i] || occ[i] >= 0 || rayMax[i] >= a.id) continue;
+            const sc = owners[i].filter(o => !blocked[o]).length * 2 + nbOcc(x, y) * .3 + r() * .2;
+            if (sc > bs) { bs = sc; best = i; }
+          }
+          if (best >= 0) { a.cells.unshift(best); occ[best] = a.id; for (const o of owners[best]) blocked[o]++; grew = true; }
+        }
+      }
+    }
+    fill(spec.minLen, spec.maxLen, spec.greedy);
+    fill(Math.max(3, spec.minLen - 3), spec.minLen + 2, spec.greedy);
+    fill(2, 4, Math.ceil(spec.greedy / 2));
+    grow(spec.cap);
+
+    const free = () => arrows.filter(a => !a.ice && a.lock < 0 && a.key < 0 && !a.bomb);
+    if (spec.ice) for (const a of shuf(free()).slice(0, Math.round(arrows.length * spec.ice))) a.ice = 1;
+    for (let k = 0; k < (spec.locks || 0); k++) {
+      const f = free(); if (f.length < 4) break;
+      const L = f[Math.floor(r() * (f.length - 1))], ks = f.filter(a => a.id > L.id); if (!ks.length) continue;
+      const K = ks[Math.floor(r() * ks.length)]; L.lock = K.id; K.key = L.id;
+    }
+    // key chains: arrow A is locked by key B, and B is itself locked by key C, ... (ids rise along the chain, so it stays solvable)
+    for (let k = 0; k < (spec.chains || 0); k++) {
+      const f = free().sort((p, q) => p.id - q.id); if (f.length < spec.chainLen + 4) break;
+      const picks = [];
+      let lo = Math.floor(r() * f.length * .4);
+      for (let c = 0; c <= spec.chainLen && lo < f.length; c++) { picks.push(f[lo]); lo += 1 + Math.floor(r() * Math.max(1, (f.length - lo) / (spec.chainLen + 1 - c))); }
+      if (picks.length < 3) continue;
+      for (let c = 0; c < picks.length - 1; c++) { picks[c].lock = picks[c + 1].id; picks[c + 1].key = picks[c].id; }
+    }
+    for (let k = 0; k < (spec.bombs || 0); k++) { const f = free().filter(a => a.cells.length >= 4); if (f.length) f[Math.floor(r() * f.length)].bomb = 1; }
+    const used = arrows.reduce((a, x) => a + x.cells.length, 0);
+    return { W, H, shape: spec.shape, mask, occ, arrows, fill: used / cells.length, genius: !!spec.genius };
+  }
+
   /* Difficulty: how many arrows are free at the start, and how many "rounds" it takes if you
      remove every free arrow at once each round (depth). Fewer free + deeper = harder. */
   function metrics(g) {
@@ -162,7 +288,28 @@
     }
     const avgLen = arrows.reduce((s, a) => s + a.cells.length, 0) / arrows.length;
     const score = depth * 4 + arrows.length * .6 + avgLen * 3 - free0 * 2;
-    return { arrows: arrows.length, avgLen: +avgLen.toFixed(1), free0, depth, fill: Math.round(g.fill * 100), solvable, score: +score.toFixed(1) };
+    // how many choices a player really has: play 3 random solves and average the number of free arrows per move
+    let sumFree = 0, moves = 0;
+    if (solvable) for (let sim = 0; sim < 3; sim++) {
+      const r = mulberry(1234 + sim), oc = g.occ.slice(), al = arrows.map(() => true);
+      const fr = () => arrows.filter(a => {
+        if (!al[a.id] || (a.lock >= 0 && al[a.lock])) return false;
+        const h = a.cells[a.cells.length - 1], [dx, dy] = DIR[a.dir]; let x = h % W + dx, y = ((h / W) | 0) + dy;
+        while (x >= 0 && y >= 0 && x < W && y < H) { const o = oc[y * W + x]; if (o >= 0 && o !== a.id) return false; x += dx; y += dy; }
+        return true;
+      });
+      for (let left = arrows.length; left > 0; left--) { const f = fr(); sumFree += f.length; moves++; const a = f[Math.floor(r() * f.length)]; al[a.id] = false; a.cells.forEach(i => oc[i] = -1); }
+    }
+    const avgFree = moves ? sumFree / moves : 99;
+    // traps: arrows that look free but are blocked by something 4+ cells down their path
+    let traps = 0;
+    for (const a of arrows) {
+      const h = a.cells[a.cells.length - 1], [dx, dy] = DIR[a.dir]; let x = h % W + dx, y = ((h / W) | 0) + dy, d = 0;
+      while (x >= 0 && y >= 0 && x < W && y < H) { const o = g.occ[y * W + x]; if (o >= 0 && o !== a.id) { if (d >= 4) traps++; break; } d++; x += dx; y += dy; }
+    }
+    const longest = Math.max(...arrows.map(a => a.cells.length));
+    const score2 = depth * 2.5 + arrows.length * .6 + avgLen * 1.5 + traps * .4 - avgFree * 9 - free0 * 1.5;
+    return { arrows: arrows.length, avgLen: +avgLen.toFixed(1), longest, free0, depth, avgFree: +avgFree.toFixed(2), traps, fill: Math.round(g.fill * 100), solvable, score: +score.toFixed(1), score2: +score2.toFixed(1) };
   }
 
   /* Hardest of several candidates for the same recipe. */
@@ -188,6 +335,7 @@
       return s;
     });
     const o = { w: g.W, h: g.H, s: g.shape, a };
+    if (g.genius) o.g = 1;
     const ice = g.arrows.filter(x => x.ice).map(x => x.id); if (ice.length) o.ice = ice;
     const lk = g.arrows.filter(x => x.lock >= 0).map(x => [x.id, x.lock]); if (lk.length) o.lk = lk;
     const bomb = g.arrows.filter(x => x.bomb).map(x => x.id); if (bomb.length) o.bomb = bomb;
@@ -205,7 +353,7 @@
     (o.lk || []).forEach(([l, k]) => { arrows[l].lock = k; arrows[k].key = l; });
     (o.bomb || []).forEach(i => arrows[i].bomb = 1);
     const used = arrows.reduce((a, x) => a + x.cells.length, 0), cells = mask.reduce((a, v) => a + v, 0);
-    return { W, H, shape: o.s, mask, occ, arrows, fill: used / cells };
+    return { W, H, shape: o.s, mask, occ, arrows, fill: used / cells, genius: !!o.g };
   }
 
   const api = { DIR, SHAPES, mulberry, hashStr, packSpec, gen, best, metrics, encode, decode, makeMask };

@@ -15,6 +15,8 @@ Play it: open `index.html` in a browser, or switch on GitHub Pages (Settings →
 | **Special arrows** | **Ice** needs one tap to crack. A **padlocked** arrow waits until its **golden key** arrow is freed. A **bomb** arrow clears its neighbours when it leaves |
 | **Power-ups** | **Hint** shows one free arrow. **Reveal** lights up every free arrow for 4 s. **Shield** forgives your next mistake. Use free ones, or buy with coins |
 | **Hard but fair levels** | Level packs where each level is the hardest of 80 candidates, and every one is checked to be solvable |
+| **Genius levels** | Levels 81–90 are a separate tier: 24 × 34 boards, arrows up to 36 cells long, key chains, and **no Hint or Reveal**. Built to be beaten only by very patient, sharp players |
+| **Zoom & pan** | Pinch, mouse wheel or the + / − buttons to zoom; drag to move. A tap that's too close to two arrows zooms in instead of risking a heart |
 | **3 modes** | **Journey** (levels with 1–3 stars), **Daily** (one new puzzle a day, bonus coins), **Zen** (no hearts, endless) |
 | **Rewards** | Stars per level (3 = no mistakes), coins, level select with your stars |
 | **Music** | Built-in calm lo-fi track. Replace it with your own files (see `audio/README.md`) |
@@ -29,6 +31,8 @@ Play it: open `index.html` in a browser, or switch on GitHub Pages (Settings →
 | 8+ | Arrows at least 4 cells long |
 | 9+ | Lock and key (3 pairs by level 25) |
 | 12+ | Bomb arrows on every 3rd level |
+| 61+ | Big boards (18 × 25 up to 22 × 29) with zoom, arrows of 4–26 cells, key chains from 71 |
+| 81–90 | **Genius**: 24 × 34 to 26 × 36, arrows up to 36 cells, 3–4 key chains + locks, no bombs, no Hint/Reveal |
 
 ## Levels come in packs
 
@@ -38,17 +42,18 @@ Journey levels are fixed puzzles stored in level packs, so every player gets the
 |---|---|---|
 | 1 | 1–30 | `levels/pack-01.js` |
 | 2 | 31–60 | `levels/pack-02.js` |
+| 3 | 61–90 (81–90 Genius) | `levels/pack-03.js` |
 
 **To add the next pack** (needs Node.js):
 
 ```
-node tools/build-pack.js 3 61 30
+node tools/build-pack.js 4 91 30
 ```
 
-That writes `levels/pack-03.js` (levels 61–90). Then add one line to `index.html`, under the last pack line:
+That writes `levels/pack-04.js` (levels 91–120). Then add one line to `index.html`, under the last pack line:
 
 ```html
-<script src="levels/pack-03.js"></script>
+<script src="levels/pack-04.js"></script>
 ```
 
 When a player finishes the last level in the packs, the game shows a "Pack complete" screen and points them to Daily and Zen until the next pack arrives.
@@ -57,7 +62,8 @@ When a player finishes the last level in the packs, the game shows a "Pack compl
 
 - `engine/generator.js` makes the boards. An arrow is only added if its exit line is empty at that moment, and tails only grow into cells that no later arrow needs as its exit. So the remaining arrow that was added last always has a clear way out, and **no level can get stuck**.
 - Boards are filled from the centre outwards, so outer arrows trap inner ones. That creates long chains of "free this one first".
-- For each level, `tools/build-pack.js` makes 80 candidate boards (160 from pack 2 on) and keeps the **hardest**: deepest chain, fewest arrows free at the start, and the most and longest arrows. It then checks again that the saved level can be solved.
+- For each level, `tools/build-pack.js` makes 80 candidate boards (160 in pack 2; 200 in pack 3, and 600 for each Genius level) and keeps the **hardest**: deepest chain, fewest arrows free at the start, and the most and longest arrows. It then checks again that the saved level can be solved.
+- From pack 3, a **trap-maximising** generator is used: among many possible new arrows it keeps the one that blocks the most arrows that are currently free, and arrows wind tightly around their neighbours. The difficulty score also plays 3 random solves to count how many real choices a player has per move (fewer = harder) and counts "traps" (arrows that look free but are blocked far down their path).
 - Later packs automatically get bigger boards (up to 16 × 23, the limit for comfortable tapping on a phone), longer arrows and more locks and bombs. From pack 2 the small star shape is dropped, because big shapes hold more arrows.
 
 ### Packs at a glance
@@ -74,6 +80,8 @@ When a player finishes the last level in the packs, the game shows a "Pack compl
 |---|---|---|---|---|---|
 | 1 | 32 | 9.0 | 5.2 | 42 | 7 |
 | 2 | 38 | 10.9 | 6.3 | 118 | 17 |
+| 3 (61–80) | 39 | 18.4 | 9.2 | longest arrow ~24 | 7 |
+| 3 Genius (81–90) | 57 | 25.3 | 11.2 | longest arrow ~31, 3 free choices per move | 0 |
 
 ## Roadmap
 
