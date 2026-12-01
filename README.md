@@ -83,6 +83,31 @@ When a player finishes the last level in the packs, the game shows a "Pack compl
 | 3 (61–80) | 39 | 18.4 | 9.2 | longest arrow ~24 | 7 |
 | 3 Genius (81–90) | 57 | 25.3 | 11.2 | longest arrow ~31, 3 free choices per move | 0 |
 
+## Tests
+
+The game rules live in `engine/rules.js` (tapping, blocking, ice, locks and keys, bombs, hearts, Shield, stars, coins). The game and the tests both use that file, so the tests check exactly what players get.
+
+```
+npm test
+```
+
+runs 325 checks in about a second (Node 18 or newer, nothing to install):
+
+| Test file | What it proves |
+|---|---|
+| `tests/levels.test.js` | **Every one of the 90 levels can be finished without a mistake** (played move by move with the real rules), every level file is well-formed (no overlapping arrows, arrows stay on the board, valid lock pairs, no padlock loops), saving and loading a level changes nothing, Genius is exactly levels 81–90, and `index.html` loads every pack |
+| `tests/generator.test.js` | The same seed always gives the same board (so the Daily is identical on every phone), and freshly generated Daily, Zen and pack boards are always solvable |
+| `tests/rules.test.js` | Blocking, ice, padlocks and key chains, bomb blast area, hint choice, and that the solver spots a deadlocked board |
+| `tests/rewards.test.js` | Hearts, Shield, Zen, stars, coins and power-up buying |
+
+`npm run test:browser` is an extra check that opens the real game in a browser and plays levels 1, 2, 9 and 12 by tapping (needs Playwright: `npm i --no-save playwright && npx playwright install chromium`). GitHub runs both on every push (see the Actions tab).
+
+**After building a new level pack**, run `npm test`: it fails if the new pack has a stuck level or if you forgot to add its `<script>` line to `index.html`.
+
+## Releases
+
+See `CHANGELOG.md`. Current version: **v0.1.0**.
+
 ## Roadmap
 
 1. Your own music and sounds in `audio/` (list in `audio/README.md`)

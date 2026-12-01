@@ -1,0 +1,15 @@
+{
+  "name": "arrow-bloom",
+  "version": "0.1.0",
+  "description": "Arrow Bloom: a relaxing arrow-escape puzzle game with hidden picture mosaics. Medhaneeka Games.",
+  "private": true,
+  "license": "UNLICENSED",
+  "scripts": {
+    "test": "node tests/run.js",
+    "test:browser": "node tests/browser-smoke.js",
+    "build-pack": "node tools/build-pack.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -185,6 +185,7 @@ ul.how{text-align:left;padding-left:20px;margin:6px 0;color:#dcdcff}ul.how li{ma
 </div></div>
 
 <script src="engine/generator.js"></script>
+<script src="engine/rules.js"></script>
 <script src="levels/pack-01.js"></script>
 <script src="levels/pack-02.js"></script>
 <script src="levels/pack-03.js"></script>
@@ -287,48 +288,47 @@ function startLevel(mode,n){ac();let g,theme;
  else if(cam.zmax>1.3&&!save.zoomTip){save.zoomTip=1;persist();setTimeout(()=>toast('Pinch or tap + to zoom, drag to move'),700)}music('game');if(mode==='journey'&&n<=2)setTimeout(()=>{if(L&&L.n===n&&L.left===L.total)hintOn(true)},1400)}
 const head=a=>a.cells[a.cells.length-1];
 const cxy=i=>[i%L.W,(i/L.W)|0];
-function rayBlock(a){const[dx,dy]=DIR[a.dir];let[x,y]=cxy(head(a)),d=0;x+=dx;y+=dy;
- while(x>=0&&y>=0&&x<L.W&&y<L.H){const o=L.occ[y*L.W+x];if(o>=0&&o!==a.id)return{dist:d,id:o};d++;x+=dx;y+=dy}return null}
-const isLocked=a=>a.lock>=0&&L.arrows[a.lock].alive;
-const isFree=a=>a.alive&&!a.moving&&!isLocked(a)&&!rayBlock(a);
+/* the rules themselves live in engine/rules.js (shared with the automated tests) */
+const R=ArrowRules,rayBlock=a=>R.rayBlock(L,a),isLocked=a=>R.isLocked(L,a),isFree=a=>R.isFree(L,a);
 function extPts(a,extra){const p=a.cells.map(cxy),[dx,dy]=DIR[a.dir];let[x,y]=p[p.length-1];const n=extra??(Math.max(L.W,L.H)+a.cells.length+8);for(let i=0;i<n;i++){x+=dx;y+=dy;p.push([x,y])}return p}
 function tapAt(px,py){if(!L||L.done)return;const fx=(px-ox)/cs-.5,fy=(py-oy)/cs-.5;let best=null,bd=.8,d2=9;
  for(let y=Math.floor(fy)-1;y<=Math.ceil(fy)+1;y++)for(let x=Math.floor(fx)-1;x<=Math.ceil(fx)+1;x++){if(x<0||y<0||x>=L.W||y>=L.H)continue;const o=L.occ[y*L.W+x];if(o<0)continue;
   const d=Math.hypot(x-fx,y-fy);if(d<bd){if(best&&best.id!==o)d2=bd;bd=d;best=L.arrows[o]}else if(best&&o!==best.id&&d<d2)d2=d}
  if(!best||best.moving)return;
  if(cs<22&&d2-bd<.3){toast('Too close to call: zoom in to pick the right arrow');zoomAt(1.6,px,py);return}L.lastAct=performance.now();const a=best;
- if(a.ice){a.ice=0;a.crackT=performance.now();sfx('crack');burstAt(a,'#dff6ff',14,.6);vib(10);return}
- if(isLocked(a)){a.shakeT=performance.now();sfx('locked');toast('Locked: free the golden key arrow first');return}
- const b=rayBlock(a);if(!b)escape(a);else bump(a,b)}
-function escape(a){a.alive=false;a.moving=true;a.cells.forEach(i=>{L.occ[i]=-1;L.rev[i]=performance.now()});L.left--;
+ const t=R.tap(L,a);
+ if(t.kind==='crack'){a.crackT=performance.now();sfx('crack');burstAt(a,'#dff6ff',14,.6);vib(10);return}
+ if(t.kind==='locked'){a.shakeT=performance.now();sfx('locked');toast('Locked: free the golden key arrow first');return}
+ if(t.kind==='escape')escape(a);else if(t.kind==='blocked')bump(a,t.blocker)}
+function escape(a){a.cells.forEach(i=>L.rev[i]=performance.now());R.escape(L,a);a.moving=true;L.left--;
  const now=performance.now();L.streak=now-L.lastEsc<1500?L.streak+1:1;L.lastEsc=now;if(L.hintId===a.id)L.hintId=-1;
  L.movers.push({a,pts:extPts(a),s:0,v:9});sfx('escape',{k:L.streak-1,rate:2**(SCALE[Math.min(L.streak-1,11)]/12)});vib(8);
  if(L.streak>=3){const[x,y]=sp(cxy(head(a)));floatTxt(x,y,'Flow ×'+L.streak,a.col)}
  if(a.key>=0){const t=L.arrows[a.key];t.unlockT=now;setTimeout(()=>{sfx('unlock');burstAt(t,'#ffd84a',16,.7)},120)}
- if(a.bomb)setTimeout(()=>explode(a),140);hud()}
+ if(a.bomb){const cur=L;setTimeout(()=>{if(L===cur&&!L.done)explode(a)},140)}hud()}
 function explode(a){const[hx,hy]=cxy(head(a)),[px,py]=sp([hx,hy]);sfx('bomb');vib([30,30,60]);shake(10);
  for(let i=0;i<40;i++){const an=Math.random()*6.28,s=80+Math.random()*320;parts.push({x:px,y:py,vx:Math.cos(an)*s,vy:Math.sin(an)*s,l:.8,m:.8,c:i%2?'#ffd84a':'#ff4d6d',r:3})}
  parts.push({ring:1,x:px,y:py,r:cs*.5,l:.5,m:.5,c:'#ffd84a'});
- for(const b of L.arrows){if(!b.alive||b.moving)continue;if(b.cells.some(i=>{const[x,y]=cxy(i);return Math.abs(x-hx)<=1.5&&Math.abs(y-hy)<=1.5})){
-  b.alive=false;b.cells.forEach(i=>{L.occ[i]=-1;L.rev[i]=performance.now()});L.left--;L.pops.push({a:b,t:0});burstAt(b,b.col,10,.8);
-  if(b.key>=0)L.arrows[b.key].unlockT=performance.now();if(L.hintId===b.id)L.hintId=-1}}
+ for(const b of R.blast(L,a)){b.cells.forEach(i=>L.rev[i]=performance.now());L.left--;L.pops.push({a:b,t:0});burstAt(b,b.col,10,.8);
+  if(b.key>=0)L.arrows[b.key].unlockT=performance.now();if(L.hintId===b.id)L.hintId=-1}
  floatTxt(px,py,'Boom!','#ffd84a');hud()}
 function bump(a,b){a.moving=true;L.bumps.push({a,pts:extPts(a,b.dist+2),max:b.dist+.32,t:0,dur:.2+b.dist*.035+.22,hit:false,bid:b.id})}
 function hitMistake(a,bid){const bl=L.arrows[bid];bl.flashT=performance.now();a.flashT=performance.now();shake(6);vib([20,40,20]);sfx('blocked');L.streak=0;
- if(L.mode==='zen'){L.mistakes++;return}
- if(L.shield){L.shield=false;toast('Shield saved you!');sfx('shield');hud();return}
- L.mistakes++;L.hearts--;sfx('heart');hud(true);if(L.hearts<=0){L.failed=true;const cur=L;setTimeout(()=>{if(L!==cur)return;sfx('fail');stopMusic();show('ovFail')},650)}}
-function hintOn(free){const c=L.arrows.filter(isFree);if(!c.length)return false;const a=c.reduce((m,x)=>x.id>m.id?x:m);L.hintId=a.id;L.hintT=performance.now()+4000;const[hx,hy]=sp(cxy(head(a)));if(hx<20||hy<20||hx>cam.W-20||hy>cam.H-20){cam.px-=hx-cam.W/2;cam.py-=hy-cam.H/2;applyCam()}if(!free)sfx('hint');return true}
-function usePower(k){if(!L||L.done||L.failed)return;ac();if(L.genius&&k!=='shield'){toast('No '+(k==='hint'?'Hint':'Reveal')+' on Genius levels');return}const cost={hint:30,reveal:50,shield:40}[k];
+ const m=R.mistake(L);L.mistakes=m.mistakes;L.hearts=m.hearts;L.shield=m.shield;
+ if(L.mode==='zen')return;
+ if(m.saved){toast('Shield saved you!');sfx('shield');hud();return}
+ sfx('heart');hud(true);if(m.failed){L.failed=true;const cur=L;setTimeout(()=>{if(L!==cur)return;sfx('fail');stopMusic();show('ovFail')},650)}}
+function hintOn(free){const a=R.hintTarget(L);if(!a)return false;L.hintId=a.id;L.hintT=performance.now()+4000;const[hx,hy]=sp(cxy(head(a)));if(hx<20||hy<20||hx>cam.W-20||hy>cam.H-20){cam.px-=hx-cam.W/2;cam.py-=hy-cam.H/2;applyCam()}if(!free)sfx('hint');return true}
+function usePower(k){if(!L||L.done||L.failed)return;ac();if(L.genius&&k!=='shield'){toast('No '+(k==='hint'?'Hint':'Reveal')+' on Genius levels');return}
  if(k==='shield'&&(L.shield||L.mode==='zen')){toast(L.mode==='zen'?'No hearts to protect in Zen':'Shield already on');return}
  if(k==='hint'&&!L.arrows.some(isFree)){toast('Wait a moment for arrows to settle');return}
- if(save.inv[k]>0)save.inv[k]--;else if(save.coins>=cost){save.coins-=cost;sfx('coin')}else{toast('Not enough coins');return}
+ const pay=R.buy(k,save.inv,save.coins);if(!pay.ok){toast('Not enough coins');return}if(pay.coins<save.coins)sfx('coin');save.inv=pay.inv;save.coins=pay.coins;
  if(k==='hint')hintOn();if(k==='reveal'){L.revealT=performance.now()+4500;sfx('reveal')}if(k==='shield'){L.shield=true;sfx('shield');toast('Shield on: next mistake is forgiven')}
  persist();hud()}
 function win(){L.done=true;L.winT=performance.now();sfx('win');vib([20,40,20,40,60]);
- const stars=L.mode==='zen'?3:L.mistakes===0?3:L.mistakes===1?2:1;let coins=0;
- if(L.mode==='journey'){const prev=save.stars[L.n]||0;coins=prev?5:10+stars*5;save.stars[L.n]=Math.max(prev,stars);if(L.n>=save.level)save.level=L.n+1}
- else if(L.mode==='daily'){coins=save.daily.date===today()?5:50;save.daily={date:today(),stars}}else{coins=5;save.zen++}
+ const stars=R.stars(L.mode,L.mistakes);let coins=0;
+ if(L.mode==='journey'){const prev=save.stars[L.n]||0;coins=R.coins('journey',{prevStars:prev,stars});save.stars[L.n]=Math.max(prev,stars);if(L.n>=save.level)save.level=L.n+1}
+ else if(L.mode==='daily'){coins=R.coins('daily',{dailyDoneToday:save.daily.date===today()});save.daily={date:today(),stars}}else{coins=R.coins('zen');save.zen++}
  save.coins+=coins;persist();for(let i=0;i<(RM?40:160);i++)conf.push({x:innerWidth*Math.random(),y:-20-Math.random()*innerHeight*.5,vx:(Math.random()-.5)*80,vy:120+Math.random()*200,r:Math.random()*6.28,vr:(Math.random()-.5)*8,c:TH.cols[i%3],w:6+Math.random()*6,l:4});
  const cur=L;setTimeout(()=>{if(L!==cur)return;$('#winT').textContent=L.genius?['','Genius!','Brilliant genius!','Pure genius!'][stars]:['','Freed!','Lovely!','Bloomed!'][stars];
   $('#winS').textContent=L.mode==='zen'?'Peaceful. Ready for another?':L.mistakes?`${L.mistakes} mistake${L.mistakes>1?'s':''}. Clear it with none for 3 stars.`:'Flawless. Not a single bump.';
@@ -456,6 +456,8 @@ for(const id of['#hMusic','#sMusic'])$(id).onclick=()=>{setMusic(save.music?0:1)
 for(const id of['#hSfx','#sSfx'])$(id).onclick=()=>{setSfx(save.sfx?0:1);sfx('click')};
 addEventListener('resize',layout);
 document.addEventListener('pointerdown',()=>{if(ac()&&!MUS.cur)music(L?'game':'menu')},{once:true});
+/* test hook for tests/browser-smoke.js, only when the page is opened with ?test */
+if(/[?&]test\b/.test(location.search))window.__AB={level:()=>L,screen:i=>{const r=cv.getBoundingClientRect(),[x,y]=sp(cxy(i));return[r.left+x,r.top+y]}};
 layout();home();requestAnimationFrame(frame);
 }
 </script>
