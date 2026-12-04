@@ -74,6 +74,17 @@ canvas#bg{z-index:0}canvas#fx{z-index:30;pointer-events:none}
 .lv small{font-size:13px;color:var(--gold);letter-spacing:1px}.lv small i{font-style:normal;opacity:.22}
 .lv.cur{border-color:var(--a1);box-shadow:0 0 14px var(--a1)}
 .lv:disabled{opacity:.3}
+.streak{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 12px}.streak div{border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.05);padding:8px}
+.streak b{display:block;font:800 30px/1 "Baloo 2",sans-serif;color:var(--gold)}.streak span{font-size:13px;color:var(--mute)}
+.cal{border-radius:18px;border:1px solid var(--line);background:rgba(255,255,255,.03);padding:10px;margin-bottom:10px}
+.calhead{display:grid;grid-template-columns:36px 1fr 36px;align-items:center;margin-bottom:8px}.calhead .ib{width:36px;height:36px;font:800 22px/1 Nunito,sans-serif}.calhead b{font:800 18px "Baloo 2",sans-serif}
+.calgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.calgrid i{font:700 11px Nunito,sans-serif;font-style:normal;color:var(--mute)}
+.cd{aspect-ratio:1;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 13px/1 Nunito,sans-serif;color:#cfd0f5;background:rgba(255,255,255,.04)}
+.cd small{font-size:9px;color:var(--gold);letter-spacing:-1px;margin-top:2px}
+.cd.done{background:linear-gradient(160deg,rgba(255,182,39,.35),rgba(255,61,127,.22));color:#fff}
+.cd.today{box-shadow:0 0 0 2px var(--a1)}.cd.future{opacity:.35}.cd.blank{background:none}
+.small{font-size:14px}
 .picbox{margin:4px auto 12px;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid var(--line)}
 .picbox b{display:block;font:800 18px/1.2 "Baloo 2",sans-serif;color:var(--gold)}.picbox span{font-size:14px;color:#dcdcff}
 .album{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-height:56svh;overflow:auto;padding:4px;margin-bottom:12px}
@@ -140,6 +151,19 @@ ul.how{text-align:left;padding-left:20px;margin:6px 0;color:#dcdcff}ul.how li{ma
   <h2>Levels</h2><p id="lvInfo"></p>
   <div class="levels" id="lvGrid"></div>
   <button class="btn ghost" id="bLvBack">Back</button>
+</div></div>
+
+<div class="ov" id="ovDaily"><div class="panel">
+  <h2>Daily puzzle</h2>
+  <p id="dayInfo"></p>
+  <div class="streak"><div><b id="skNow">0</b><span>day streak</span></div><div><b id="skBest">0</b><span>best</span></div></div>
+  <div class="cal">
+    <div class="calhead"><button class="ib" id="calPrev" aria-label="Previous month">‹</button><b id="calT"></b><button class="ib" id="calNext" aria-label="Next month">›</button></div>
+    <div class="calgrid" id="calGrid"></div>
+  </div>
+  <p class="small" id="dayRew"></p>
+  <button class="btn" id="bDayPlay">Play today's puzzle</button>
+  <button class="btn ghost" id="bDayBack">Back</button>
 </div></div>
 
 <div class="ov" id="ovAlbum"><div class="panel">
@@ -294,8 +318,8 @@ function mixC(cols,t){t=Math.max(0,Math.min(.999,t))*(cols.length-1);const i=Mat
 function setTheme(i){TH=i==='genius'?THEMES[5]:i==='india'?THEMES[6]:THEMES[i%5];const r=document.documentElement.style;r.setProperty('--a1',TH.cols[0]);r.setProperty('--a2',TH.cols[1]);r.setProperty('--a3',TH.cols[2]);r.setProperty('--bg',TH.bg[0])}
 function startLevel(mode,n){ac();let g,theme;
  if(mode==='journey'){if(n>TOTAL){packDone();return}g=ArrowGen.decode(window.ARROW_LEVELS[n-1]);theme=g.genius?'genius':n>90?'india':Math.floor((n-1)/10)}
- else if(mode==='daily'){const h=hashStr('daily-'+today()),sp=ArrowGen.packSpec(21+h%9),DS=['rect','heart','circle','hexagon','clover','diamond'];sp.shape=DS[h%DS.length];sp.W=sp.shape==='rect'?15:16;sp.H=sp.shape==='rect'?21:18;g=ArrowGen.best(sp,h,10);theme=h%5}
- else{const z=save.zen+1;g=ArrowGen.best(ArrowGen.packSpec(6+(z%22)),hashStr('zen-'+z+'-'+Math.random()),6);theme=z%5}
+ else if(mode==='daily'){const sp=ArrowGen.dailySpec(today());g=ArrowGen.best(sp,sp.seed,10);theme=sp.seed%5}
+ else{const z=save.zen+1;g=ArrowGen.best(ArrowGen.zenSpec(z),hashStr('zen-'+z+'-'+Math.random()),6);theme=z%5}
  const spec={shape:g.shape};setTheme(theme);
  L=Object.assign(g,{mode,n,spec,hearts:3,mistakes:0,rev:new Float32Array(g.W*g.H),movers:[],bumps:[],pops:[],shield:false,hintId:-1,hintT:0,revealT:0,total:g.arrows.length,left:g.arrows.length,
   streak:0,lastEsc:0,done:false,winT:0,started:performance.now(),lastAct:performance.now(),color:[]});
@@ -346,17 +370,21 @@ function usePower(k){if(!L||L.done||L.failed)return;ac();if(L.genius&&k!=='shiel
  if(k==='hint')hintOn();if(k==='reveal'){L.revealT=performance.now()+4500;sfx('reveal')}if(k==='shield'){L.shield=true;sfx('shield');toast('Shield on: next mistake is forgiven')}
  persist();hud()}
 function win(){L.done=true;L.winT=performance.now();sfx('win');vib([20,40,20,40,60]);
- const stars=R.stars(L.mode,L.mistakes);let coins=0;
+ const stars=R.stars(L.mode,L.mistakes);let coins=0,bonus=null;
  if(L.mode==='journey'){const prev=save.stars[L.n]||0;coins=R.coins('journey',{prevStars:prev,stars});save.stars[L.n]=Math.max(prev,stars);if(L.n>=save.level)save.level=L.n+1}
- else if(L.mode==='daily'){coins=R.coins('daily',{dailyDoneToday:save.daily.date===today()});save.daily={date:today(),stars}}else{coins=R.coins('zen');save.zen++}
+ else if(L.mode==='daily'){const d=today(),first=save.daily.date!==d;coins=R.coins('daily',{dailyDoneToday:!first});save.daily={date:d,stars:Math.max(stars,first?0:save.daily.stars||0)};
+  save.dailyLog=save.dailyLog||{};save.dailyLog[d]=Math.max(save.dailyLog[d]||0,stars);
+  if(first){save.streak=R.streak(save.streak,d);bonus=R.streakReward(save.streak.count);coins+=bonus.coins;if(bonus.gift)for(const k in bonus.gift)save.inv[k]=(save.inv[k]||0)+bonus.gift[k]}}
+ else{coins=R.coins('zen');save.zen++}
  let newPic=false;if(L.picture){save.album=save.album||{};newPic=!save.album[L.picture.id];save.album[L.picture.id]=1}
  save.coins+=coins;persist();for(let i=0;i<(RM?40:160);i++)conf.push({x:innerWidth*Math.random(),y:-20-Math.random()*innerHeight*.5,vx:(Math.random()-.5)*80,vy:120+Math.random()*200,r:Math.random()*6.28,vr:(Math.random()-.5)*8,c:TH.cols[i%3],w:6+Math.random()*6,l:4});
  const cur=L;setTimeout(()=>{if(L!==cur)return;$('#winT').textContent=L.genius?['','Genius!','Brilliant genius!','Pure genius!'][stars]:['','Freed!','Lovely!','Bloomed!'][stars];
   $('#winS').textContent=L.mode==='zen'?'Peaceful. Ready for another?':L.mistakes?`${L.mistakes} mistake${L.mistakes>1?'s':''}. Clear it with none for 3 stars.`:'Flawless. Not a single bump.';
   const SV='<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.2 6.6.7-5 4.5 1.4 6.6L12 17.2l-5.9 3.3 1.4-6.6-5-4.5 6.6-.7z" fill="#ffd84a" stroke="#fff3" stroke-width="1"/></svg>';
+  if(bonus&&save.streak.count>=1){$('#winS').textContent=save.streak.count===1?'Daily done! Come back tomorrow to start a streak.':`${save.streak.count}-day streak!`+(bonus.coins?` +${bonus.coins} bonus coins.`:'')+(bonus.gift?' Week streak gift: free Shield and Reveal.':'')}
   $('#winPic').hidden=!L.picture;if(L.picture){$('#winPicN').textContent=(newPic?'New picture: ':'You revealed: ')+L.picture.name;$('#winPicF').textContent=L.picture.fact}
   $('#stars').innerHTML=SV+SV+SV;[...$('#stars').children].forEach((s,i)=>{if(i<stars)setTimeout(()=>{s.classList.add('got');sfx('star',{k:i})},250+i*260)});
-  $('#winR').innerHTML=`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#ffd84a"/></svg>+${coins}`;$('#bNext').textContent=L.mode==='journey'?(L.n>=TOTAL?'Finish pack':'Next level'):L.mode==='zen'?'Next puzzle':'Home';
+  $('#winR').innerHTML=`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#ffd84a"/></svg>+${coins}`;$('#bNext').textContent=L.mode==='journey'?(L.n>=TOTAL?'Finish pack':'Next level'):L.mode==='zen'?'Next puzzle':'See calendar';
   show('ovWin');setTimeout(()=>sfx('coin'),1100);hud()},L.picture?3000:1300)}
 
 /* ================= DRAW ================= */
@@ -443,10 +471,24 @@ function applyCam(){if(!L)return;cam.z=Math.max(1,Math.min(cam.zmax,cam.z));cs=c
  ox=cam.W/2+cam.px-bw/2;oy=cam.H/2+cam.py-bh/2;$('#zoom').classList.toggle('show',cam.zmax>1.15)}
 function zoomAt(f,sx,sy){if(!L)return;const bx=(sx-ox)/cs,by=(sy-oy)/cs;cam.z=Math.max(1,Math.min(cam.zmax,cam.z*f));const c2=cam.fit*cam.z;
  cam.px=sx-bx*c2+L.W*c2/2-cam.W/2;cam.py=sy-by*c2+L.H*c2/2-cam.H/2;applyCam()}
-function home(){L=null;setTheme(Math.floor((save.level-1)/10));$('#bPlay').textContent=save.level>TOTAL?'All '+TOTAL+' levels done':'Play level '+save.level;$('#albumS').textContent=PICS?`${Object.keys(save.album||{}).length} / ${PICS.LIST.length}`:'';const d=save.daily.date===today();$('#dailyS').textContent=d?'Done today ✓':'New puzzle';
+function home(){L=null;setTheme(Math.floor((save.level-1)/10));$('#bPlay').textContent=save.level>TOTAL?'All '+TOTAL+' levels done':'Play level '+save.level;$('#albumS').textContent=PICS?`${Object.keys(save.album||{}).length} / ${PICS.LIST.length}`:'';const d=save.daily.date===today(),sk=R.streakNow(save.streak,today());$('#dailyS').textContent=sk>=2?(d?`✓ ${sk}-day streak`:`${sk}-day streak!`):d?'Done today ✓':'New puzzle';
  syncSound();show('ovHome');music('menu')}
+let calM=0;
+function dailyScreen(){calM=0;const d=save.daily.date===today(),sk=R.streakNow(save.streak,today()),best=(save.streak&&save.streak.best)||0;
+ $('#skNow').textContent=sk;$('#skBest').textContent=best;
+ $('#dayInfo').textContent=d?"You've done today's puzzle. A new picture arrives tomorrow.":"One new picture puzzle a day, the same for everyone.";
+ const next=R.streakReward(R.streak(save.streak,today()).count);
+ $('#dayRew').textContent=d?(sk?`Play tomorrow to make it ${sk+1} days.`:''):`Finish today for +50 coins`+(next.coins?` and a +${next.coins} streak bonus`:'')+(next.gift?', plus a free Shield and Reveal':'')+'.';
+ $('#bDayPlay').textContent=d?'Play again':"Play today's puzzle";drawCal();show('ovDaily')}
+function drawCal(){const now=new Date(),base=new Date(now.getFullYear(),now.getMonth()+calM,1),y=base.getFullYear(),m=base.getMonth(),t=today(),log=Object.assign({},save.dailyLog||{});
+ if(save.daily.date&&!log[save.daily.date])log[save.daily.date]=save.daily.stars||1;
+ $('#calT').textContent=base.toLocaleDateString('en-GB',{month:'long',year:'numeric'});$('#calNext').disabled=calM>=0;
+ const first=(base.getDay()+6)%7,days=new Date(y,m+1,0).getDate();let h=['M','T','W','T','F','S','S'].map(x=>`<i>${x}</i>`).join('')+'<div class="cd blank"></div>'.repeat(first);
+ for(let k=1;k<=days;k++){const ds=`${y}-${String(m+1).padStart(2,'0')}-${String(k).padStart(2,'0')}`,st=log[ds];
+  h+=`<div class="cd${st?' done':''}${ds===t?' today':''}${ds>t?' future':''}">${k}${st?`<small>${'★'.repeat(st)}</small>`:''}</div>`}
+ $('#calGrid').innerHTML=h}
 function album(){const got=save.album||{},list=PICS?PICS.LIST:[],n=list.filter(p=>got[p.id]).length;
- $('#albInfo').textContent=`${n} of ${list.length} pictures revealed. Pictures bloom on levels 91 and up.`;
+ $('#albInfo').textContent=`${n} of ${list.length} pictures revealed. Pictures bloom on levels 91 and up, in the Daily puzzle and in Zen.`;
  $('#albGrid').innerHTML=list.map(p=>got[p.id]?`<div class="alb"><canvas data-id="${p.id}" width="20" height="24"></canvas>${p.name}</div>`:'<div class="alb lock"><div class="q">?</div>Not yet</div>').join('');
  $('#albGrid').querySelectorAll('canvas').forEach(c=>{const W=20,H=24,col=PICS.colours(PICS.PREFIX+c.dataset.id,W,H),x=c.getContext('2d');col.forEach((v,i)=>{if(v){x.fillStyle=v;x.fillRect(i%W,(i/W)|0,1,1)}})});show('ovAlbum')}
 function packDone(){setTheme(4);$('#endPackS').textContent=`You've finished all ${TOTAL} levels. A new level pack is on the way. Meanwhile, try the Daily puzzle or Zen mode.`;show('ovPack');music('menu')}
@@ -471,9 +513,9 @@ $('#zIn').onclick=()=>zoomAt(1.4,cam.W/2,cam.H/2);$('#zOut').onclick=()=>zoomAt(
 document.querySelectorAll('.pw').forEach(b=>b.onclick=()=>usePower(b.dataset.p));
 $('#bPlay').onclick=()=>{sfx('click');if(!save.seen){save.seen=1;persist();show('ovHow');$('#bHowOk').onclick=()=>startLevel('journey',save.level);return}startLevel('journey',save.level)};
 $('#bLevels').onclick=()=>{sfx('click');levels()};$('#lvGrid').addEventListener('click',e=>{const b=e.target.closest('.lv');if(b&&!b.disabled){sfx('click');startLevel('journey',+b.dataset.n)}});
-$('#bLvBack').onclick=home;$('#bAlbum').onclick=()=>{sfx('click');album()};$('#bAlbBack').onclick=home;$('#bPackDaily').onclick=()=>startLevel('daily');$('#bPackZen').onclick=()=>startLevel('zen');$('#bPackHome').onclick=home;$('#bDaily').onclick=()=>{sfx('click');startLevel('daily')};$('#bZen').onclick=()=>{sfx('click');startLevel('zen')};
+$('#bLvBack').onclick=home;$('#bAlbum').onclick=()=>{sfx('click');album()};$('#bAlbBack').onclick=home;$('#bPackDaily').onclick=dailyScreen;$('#bPackZen').onclick=()=>startLevel('zen');$('#bPackHome').onclick=home;$('#bDaily').onclick=()=>{sfx('click');dailyScreen()};$('#bDayPlay').onclick=()=>{sfx('click');startLevel('daily')};$('#bDayBack').onclick=home;$('#calPrev').onclick=()=>{calM--;drawCal()};$('#calNext').onclick=()=>{calM++;drawCal()};$('#bZen').onclick=()=>{sfx('click');startLevel('zen')};
 $('#bHow').onclick=()=>{show('ovHow');$('#bHowOk').onclick=home};
-$('#bNext').onclick=()=>{sfx('click');if(L.mode==='journey')startLevel('journey',L.n+1);else if(L.mode==='zen')startLevel('zen');else home()};
+$('#bNext').onclick=()=>{sfx('click');if(L.mode==='journey')startLevel('journey',L.n+1);else if(L.mode==='zen')startLevel('zen');else dailyScreen()};
 $('#bReplay').onclick=()=>startLevel(L.mode,L.n);$('#bWinHome').onclick=home;$('#bRetry').onclick=()=>startLevel(L.mode,L.n);$('#bFailHome').onclick=home;
 $('#bMore').onclick=()=>{if(save.coins<40){toast('Not enough coins');return}save.coins-=40;persist();L.hearts=1;L.failed=false;sfx('coin');show('');music('game');hud()};
 $('#bHome').onclick=home;$('#bSet').onclick=()=>{syncSound();show('ovSet')};$('#sClose').onclick=()=>show('');$('#sRestart').onclick=()=>{if(L)startLevel(L.mode,L.n);else show('')};
