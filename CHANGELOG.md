@@ -2,6 +2,22 @@
 
 All notable changes to Arrow Bloom. Versions follow [semantic versioning](https://semver.org): while the version starts with 0, the game is in early development and anything may change.
 
+## [0.3.0] - 2026-12-04
+
+Pictures everywhere, and a reason to come back every day.
+
+### Game
+- The Daily is now a picture puzzle: one "picture of the day" for everyone, walking through all 14 pictures
+- Zen boards are picture boards too, cycling through every picture
+- Daily and Zen pictures count towards the Picture album
+- New Daily screen: current streak, best streak, and a month calendar with your stars for each day
+- Streak rewards on the first Daily clear of the day: +10 coins per streak day from day 2 (up to +70), and a free Shield and Reveal every 7th day in a row
+- The Daily win screen shows your streak; "See calendar" takes you to the Daily screen
+
+### Quality
+- 442 automated tests (was 435): the Daily recipe is now shared by the game and the tests, a month of Dailies and all Zen picture boards are solved, plus streak rules (month/year ends, leap day, breaking, rewards)
+- Browser smoke test also plays the Daily and checks the streak and calendar
+
 ## [0.2.0] - 2026-12-04
 
 The Picture Pack: hidden pictures of India instead of plain shapes.
@@ -40,5 +56,6 @@ First tagged release: the core game works end to end and is covered by automated
 ### Fixed
 - A bomb's delayed blast could hit the next board if you restarted or changed level within 140 ms of it leaving
 
+[0.3.0]: https://github.com/medh-eng/Arrow-puzzle-/releases/tag/v0.3.0
 [0.2.0]: https://github.com/medh-eng/Arrow-puzzle-/releases/tag/v0.2.0
 [0.1.0]: https://github.com/medh-eng/Arrow-puzzle-/releases/tag/v0.1.0

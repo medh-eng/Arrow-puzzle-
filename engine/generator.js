@@ -363,7 +363,30 @@
     return { W, H, shape: o.s, mask, occ, arrows, fill: used / cells, genius: !!o.g };
   }
 
-  const api = { DIR, SHAPES, mulberry, hashStr, packSpec, gen, best, metrics, encode, decode, makeMask };
+  /* Live boards. Both always show a hidden picture, on boards at least 15 cells wide so it reads well.
+     Daily: one "picture of the day" for everyone; it walks through all 14 pictures, one per day.
+     Zen: each new board shows the next picture (steps of 5 through the list, so every picture comes up). */
+  const dayNumber = date => Math.round(Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)) / 864e5);
+  function picBoard(sp, pic) {
+    const scene = PICS.get(pic).kind === 'scene';
+    sp.shape = pic;
+    sp.W = Math.max(15, Math.min(16, sp.W));
+    sp.H = scene ? Math.round(sp.W * 1.4) : sp.W + 2;
+    return sp;
+  }
+  function dailySpec(date) {
+    const h = hashStr('daily-' + date), sp = packSpec(21 + h % 9);
+    if (!PICS) return sp;
+    const L = PICS.LIST;
+    return Object.assign(picBoard(sp, PICS.PREFIX + L[((dayNumber(date) % L.length) + L.length) % L.length].id), { seed: h });
+  }
+  function zenSpec(z) {
+    const sp = packSpec(6 + (z % 22));
+    if (!PICS) return sp;
+    return picBoard(sp, PICS.PREFIX + PICS.LIST[(z * 5) % PICS.LIST.length].id);
+  }
+
+  const api = { DIR, SHAPES, mulberry, hashStr, packSpec, gen, best, metrics, encode, decode, makeMask, dailySpec, zenSpec, dayNumber };
   root.ArrowGen = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

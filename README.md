@@ -8,8 +8,8 @@ Play it: open `index.html` in a browser, or switch on GitHub Pages (Settings →
 
 | Feature | What it does |
 |---|---|
-| **Hidden picture bloom** | Levels 1–90 are shapes (heart, moon, star, diamond, honeycomb, plus, ring, clover). From level 91 every board hides a **real colour picture of India**. Freed cells light up as a coloured mosaic. Clear the board and the full picture glows with confetti |
-| **Picture Pack & Album** | 14 pictures: Peacock, Bengal Tiger, Diya, Lotus, Festival Elephant, Mango, Patang, Rangoli, Taj Mahal, India Gate, Hawa Mahal, Kerala Backwaters, Kite Festival, Himalayas. The board takes the picture's outline, the win screen names it with a short fact, and it goes into your **Picture album** on the home screen |
+| **Hidden picture bloom** | Levels 1–90 are shapes (heart, moon, star, diamond, honeycomb, plus, ring, clover). From level 91, and in every Daily and Zen board, a **real colour picture of India** is hidden. Freed cells light up as a coloured mosaic. Clear the board and the full picture glows with confetti |
+| **Picture Pack & Album** | 14 pictures: Peacock, Bengal Tiger, Diya, Lotus, Festival Elephant, Mango, Patang, Rangoli, Taj Mahal, India Gate, Hawa Mahal, Kerala Backwaters, Kite Festival, Himalayas. The board takes the picture's outline, the win screen names it with a short fact, and it goes into your **Picture album** on the home screen. The Daily walks through all 14 pictures, one per day |
 | **Colour & light** | Arrows are thin neon light-lines in a smooth colour gradient instead of black ink. Each arrow leaves a sparkle trail as it flies out |
 | **6 worlds** | Neon City, Sunset Bay, Deep Ocean, Firefly Forest, Cosmos, and Festival of Lights (levels 91–110). The palette changes every 10 levels |
 | **Flow streak** | Free arrows quickly, one after another, and each escape plays the next note of a melody (shown as "Flow ×3") |
@@ -18,7 +18,8 @@ Play it: open `index.html` in a browser, or switch on GitHub Pages (Settings →
 | **Hard but fair levels** | Level packs where each level is the hardest of 80 candidates, and every one is checked to be solvable |
 | **Genius levels** | Levels 81–90 and 111–120 are a separate tier: 24 × 34 boards, arrows up to 36 cells long, key chains, and **no Hint or Reveal**. Built to be beaten only by very patient, sharp players |
 | **Zoom & pan** | Pinch, mouse wheel or the + / − buttons to zoom; drag to move. A tap that's too close to two arrows zooms in instead of risking a heart |
-| **3 modes** | **Journey** (levels with 1–3 stars), **Daily** (one new puzzle a day, bonus coins), **Zen** (no hearts, endless) |
+| **3 modes** | **Journey** (levels with 1–3 stars), **Daily** (one new picture puzzle a day, the same for everyone), **Zen** (no hearts, endless picture boards) |
+| **Daily streak & calendar** | The Daily screen shows your streak, your best streak and a month calendar with your stars. From day 2 of a streak you earn +10 bonus coins per day (up to +70), and every 7th day in a row brings a free Shield and Reveal |
 | **Rewards** | Stars per level (3 = no mistakes), coins, level select with your stars |
 | **Music** | Built-in calm lo-fi track. Replace it with your own files (see `audio/README.md`) |
 
@@ -101,27 +102,27 @@ The game rules live in `engine/rules.js` (tapping, blocking, ice, locks and keys
 npm test
 ```
 
-runs 435 checks in about a second (Node 18 or newer, nothing to install):
+runs 442 checks in about a second (Node 18 or newer, nothing to install):
 
 | Test file | What it proves |
 |---|---|
 | `tests/levels.test.js` | **Every one of the 120 levels can be finished without a mistake** (played move by move with the real rules), every level file is well-formed (no overlapping arrows, arrows stay on the board, valid lock pairs, no padlock loops), saving and loading a level changes nothing, Genius is exactly levels 81–90 and 111–120, and `index.html` loads every pack |
-| `tests/generator.test.js` | The same seed always gives the same board (so the Daily is identical on every phone), and freshly generated Daily, Zen and pack boards are always solvable |
+| `tests/generator.test.js` | The same seed always gives the same board (so the Daily is identical on every phone), the Daily shows all 14 pictures in 14 days, a whole month of Dailies and every Zen picture board can be solved, and freshly generated pack boards are always solvable |
 | `tests/rules.test.js` | Blocking, ice, padlocks and key chains, bomb blast area, hint choice, and that the solver spots a deadlocked board |
 | `tests/pictures.test.js` | All 14 pictures draw at every board size they are used on, the board outline matches the picture, levels 91–110 show all 14, no two neighbouring levels repeat a picture, and arrows never give the picture away |
-| `tests/rewards.test.js` | Hearts, Shield, Zen, stars, coins and power-up buying |
+| `tests/rewards.test.js` | Hearts, Shield, Zen, stars, coins, power-up buying, and the Daily streak (across month and year ends, leap day, when it breaks, bonus coins and the 7-day gift) |
 
-`npm run test:browser` is an extra check that opens the real game in a browser and plays levels 1, 2, 9, 12 and 94 (a picture level) by tapping (needs Playwright: `npm i --no-save playwright && npx playwright install chromium`). GitHub runs both on every push (see the Actions tab).
+`npm run test:browser` is an extra check that opens the real game in a browser and plays levels 1, 2, 9, 12 and 94 (a picture level) and today's Daily by tapping (needs Playwright: `npm i --no-save playwright && npx playwright install chromium`). GitHub runs both on every push (see the Actions tab).
 
 **After building a new level pack**, run `npm test`: it fails if the new pack has a stuck level or if you forgot to add its `<script>` line to `index.html`.
 
 ## Releases
 
-See `CHANGELOG.md`. Current version: **v0.2.0**.
+See `CHANGELOG.md`. Current version: **v0.3.0**.
 
 ## Roadmap
 
 1. Your own music and sounds in `audio/` (list in `audio/README.md`)
-2. ~~Pixel-art pictures (animals, Indian festivals, monuments) instead of plain shapes~~ Done in v0.2.0 (Picture Pack). Next: pictures in Daily and Zen too
-3. Rewarded-ad slot for extra hearts, daily streak calendar
+2. ~~Pixel-art pictures (animals, Indian festivals, monuments) instead of plain shapes~~ Done in v0.2.0 (Picture Pack), and in Daily and Zen since v0.3.0
+3. Rewarded-ad slot for extra hearts (daily streak calendar done in v0.3.0)
 4. Android build with Capacitor under Medhaneeka Games

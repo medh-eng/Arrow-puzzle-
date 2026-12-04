@@ -119,7 +119,29 @@
     return { solved: true, taps, stuckWith: 0 };
   }
 
-  const api = { DIR, MAX_HEARTS, COST, head, rayBlock, isLocked, isFree, tap, escape, remove, blast, mistake, stars, coins, buy, hintTarget, solve };
+  /* Daily streak. Dates are 'YYYY-MM-DD' (the player's own calendar day).
+     streak(prev, date): the streak after finishing the Daily on `date`. Finishing again the same day changes nothing;
+     finishing the day after the last one adds a day; missing a day starts again at 1. */
+  const dayNo = d => Math.round(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5);
+  function streak(prev = {}, date) {
+    const count = prev.count || 0, best = prev.best || 0;
+    if (prev.last === date) return { count, best, last: date };
+    const next = prev.last && dayNo(date) - dayNo(prev.last) === 1 ? count + 1 : 1;
+    return { count: next, best: Math.max(best, next), last: date };
+  }
+  /* The streak as it stands today: still alive if the last Daily was today or yesterday, otherwise 0. */
+  function streakNow(prev = {}, date) {
+    if (!prev.last) return 0;
+    const gap = dayNo(date) - dayNo(prev.last);
+    return gap === 0 || gap === 1 ? prev.count || 0 : 0;
+  }
+  /* Extra reward for the first Daily clear of the day: +10 coins per streak day from day 2 (up to +70),
+     and every 7th day in a row a free Shield and a free Reveal. */
+  function streakReward(count) {
+    return { coins: count >= 2 ? Math.min(count, 7) * 10 : 0, gift: count > 0 && count % 7 === 0 ? { shield: 1, reveal: 1 } : null };
+  }
+
+  const api = { streak, streakNow, streakReward, DIR, MAX_HEARTS, COST, head, rayBlock, isLocked, isFree, tap, escape, remove, blast, mistake, stars, coins, buy, hintTarget, solve };
   root.ArrowRules = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -72,3 +72,37 @@ test('buying a power-up uses a free one first, then coins, and refuses when brok
 test('power-up prices', () => {
   assert.deepEqual(R.COST, { hint: 30, reveal: 50, shield: 40 });
 });
+
+/* Daily streak */
+test('finishing the Daily on following days grows the streak; missing a day starts again', () => {
+  let s = R.streak(undefined, '2026-12-01');
+  assert.deepEqual(s, { count: 1, best: 1, last: '2026-12-01' });
+  s = R.streak(s, '2026-12-02'); assert.equal(s.count, 2);
+  s = R.streak(s, '2026-12-02'); assert.equal(s.count, 2, 'a second clear on the same day changes nothing');
+  s = R.streak(s, '2026-12-03'); assert.equal(s.count, 3);
+  s = R.streak(s, '2026-12-05'); assert.deepEqual([s.count, s.best], [1, 3], 'missed the 4th: back to 1, best kept');
+});
+
+test('streaks run across month and year ends', () => {
+  assert.equal(R.streak({ count: 4, best: 4, last: '2026-11-30' }, '2026-12-01').count, 5);
+  assert.equal(R.streak({ count: 9, best: 9, last: '2026-12-31' }, '2027-01-01').count, 10);
+  assert.equal(R.streak({ count: 2, best: 2, last: '2028-02-28' }, '2028-02-29').count, 3, 'leap day');
+});
+
+test('the streak shown today stays alive until a full day is missed', () => {
+  const s = { count: 6, best: 8, last: '2026-12-03' };
+  assert.equal(R.streakNow(s, '2026-12-03'), 6);
+  assert.equal(R.streakNow(s, '2026-12-04'), 6, 'still playable today');
+  assert.equal(R.streakNow(s, '2026-12-05'), 0, 'broken');
+  assert.equal(R.streakNow(undefined, '2026-12-05'), 0);
+});
+
+test('streak rewards: +10 coins per day from day 2, capped at +70, and a gift every 7th day', () => {
+  assert.deepEqual(R.streakReward(1), { coins: 0, gift: null });
+  assert.equal(R.streakReward(2).coins, 20);
+  assert.equal(R.streakReward(7).coins, 70);
+  assert.equal(R.streakReward(30).coins, 70);
+  assert.deepEqual(R.streakReward(7).gift, { shield: 1, reveal: 1 });
+  assert.deepEqual(R.streakReward(14).gift, { shield: 1, reveal: 1 });
+  assert.equal(R.streakReward(8).gift, null);
+});
