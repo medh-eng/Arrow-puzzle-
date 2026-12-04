@@ -8,6 +8,8 @@
   const DIR = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // up, right, down, left
   const MOVE = 'URDL';
   const SHAPES = ['heart', 'circle', 'diamond', 'star', 'hexagon', 'cross', 'ring', 'clover'];
+  // hidden pictures for levels 91+ (engine/pictures.js must load before this file in the browser)
+  const PICS = typeof module !== 'undefined' && module.exports ? require('./pictures.js') : root.ArrowPictures;
 
   function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   function hashStr(s) { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -30,6 +32,7 @@
     }
   }
   function makeMask(shape, W, H) {
+    if (PICS && PICS.isPic(shape)) return PICS.mask(shape, W, H);
     const S = Math.max(W, H), mask = new Uint8Array(W * H);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const u = ((x + .5) - W / 2) / (S / 2), v = ((y + .5) - H / 2) / (S / 2);
@@ -60,11 +63,15 @@
 
   /* Levels 61+: big boards (zoom needed), very long winding arrows, trap-maximising placement.
      Levels 81–90 and every 10th level after that block are "Genius": biggest boards, longest arrows, no bombs. */
+  const isTall = n => { const k = (n - 61) % 30; return k === 29 || (k >= 20 ? n % 2 === 1 : n % 3 === 0); };
   function bigSpec(n) {
     const k = (n - 61) % 30, genius = k >= 20, finale = k === 29;
     const BIG = ['heart', 'circle', 'hexagon', 'clover', 'cross'];
-    const shape = finale ? 'rect' : genius ? (n % 2 ? 'rect' : ['heart', 'circle', 'hexagon'][(n >> 1) % 3]) : (n % 3 === 0 ? 'rect' : BIG[(n - Math.floor(n / 3)) % BIG.length]);
+    let shape = finale ? 'rect' : genius ? (n % 2 ? 'rect' : ['heart', 'circle', 'hexagon'][(n >> 1) % 3]) : (n % 3 === 0 ? 'rect' : BIG[(n - Math.floor(n / 3)) % BIG.length]);
     const rect = shape === 'rect';
+    // Picture Pack (levels 91+): tall boards show a scene, the others a silhouette picture.
+    // Count earlier levels of the same kind so neighbouring levels never repeat a picture.
+    if (n > 90 && PICS) { let idx = 0; for (let m = 91; m < n; m++) if (isTall(m) === rect) idx++; shape = PICS.forLevel(idx, rect); }
     const W = finale ? 26 : genius ? (rect ? 24 : 26) : Math.min(22, 18 + Math.floor(k / 5)) + (rect ? 0 : 1);
     const H = finale ? 36 : rect ? Math.round(W * 1.4) : W + 2;
     return {

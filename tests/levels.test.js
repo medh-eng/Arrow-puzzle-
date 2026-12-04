@@ -5,19 +5,20 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { ROOT, Gen, Rules: R, packFiles, loadLevels } = require('./helpers');
+const Pics = require('../engine/pictures.js');
 
 const LEVELS = loadLevels();
 const MOVE = 'URDL';
 
-test('there are 90 Journey levels in 3 packs of 30', () => {
-  assert.deepEqual(packFiles(), ['pack-01.js', 'pack-02.js', 'pack-03.js']);
-  assert.equal(LEVELS.length, 90);
+test('there are 120 Journey levels in 4 packs of 30', () => {
+  assert.deepEqual(packFiles(), ['pack-01.js', 'pack-02.js', 'pack-03.js', 'pack-04.js']);
+  assert.equal(LEVELS.length, 120);
 });
 
-test('index.html loads the engine, the rules and every level pack, in that order', () => {
+test('index.html loads the pictures, engine, rules and every level pack, in that order', () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const srcs = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]);
-  const want = ['engine/generator.js', 'engine/rules.js', ...packFiles().map(f => 'levels/' + f)];
+  const want = ['engine/pictures.js', 'engine/generator.js', 'engine/rules.js', ...packFiles().map(f => 'levels/' + f)];
   assert.deepEqual(srcs.filter(s => want.includes(s)), want, 'a pack file exists that index.html does not load (or the order is wrong)');
   const inline = html.indexOf('<script>\n');
   for (const s of want) assert.ok(html.indexOf(`src="${s}"`) < inline, s + ' must load before the game script');
@@ -27,7 +28,8 @@ LEVELS.forEach((lv, idx) => {
   const n = idx + 1;
   test(`level ${n}: well-formed`, () => {
     assert.ok(lv.w >= 5 && lv.h >= 5 && lv.w <= 26 && lv.h <= 36, `board size ${lv.w}x${lv.h}`);
-    assert.ok(Gen.SHAPES.includes(lv.s) || lv.s === 'rect', 'known shape ' + lv.s);
+    assert.ok(Gen.SHAPES.includes(lv.s) || lv.s === 'rect' || Pics.isPic(lv.s), 'known shape ' + lv.s);
+    if (n > 90) assert.ok(Pics.isPic(lv.s), 'Picture Pack levels show a picture');
     assert.ok(lv.a.length >= 3, 'has arrows');
     const seen = new Set();
     lv.a.forEach((str, id) => {
@@ -80,12 +82,13 @@ test('levels 1-3 are small tutorial boards with no special arrows', () => {
   }
 });
 
-test('levels 81-90 are the Genius tier and nothing else is', () => {
-  LEVELS.forEach((lv, i) => assert.equal(!!lv.g, i + 1 >= 81 && i + 1 <= 90, `level ${i + 1}`));
+const isGenius = n => (n >= 81 && n <= 90) || (n >= 111 && n <= 120);
+test('levels 81-90 and 111-120 are the Genius tier and nothing else is', () => {
+  LEVELS.forEach((lv, i) => assert.equal(!!lv.g, isGenius(i + 1), `level ${i + 1}`));
 });
 
 test('Genius levels have no bombs and use key chains', () => {
-  for (const lv of LEVELS.slice(80, 90)) {
+  for (const lv of LEVELS.filter((_, i) => isGenius(i + 1))) {
     assert.ok(!lv.bomb, 'no bombs on Genius levels');
     const lockOf = new Map((lv.lk || []).map(([l, k]) => [l, k]));
     const chain = [...lockOf.keys()].some(l => lockOf.has(lockOf.get(l)));
