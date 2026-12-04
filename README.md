@@ -8,14 +8,15 @@ Play it: open `index.html` in a browser, or switch on GitHub Pages (Settings →
 
 | Feature | What it does |
 |---|---|
-| **Hidden picture bloom** | Each level is a shape (heart, moon, star, diamond, honeycomb, plus, ring, clover). Freed cells light up as a coloured mosaic. Clear the board and the full picture glows with confetti |
+| **Hidden picture bloom** | Levels 1–90 are shapes (heart, moon, star, diamond, honeycomb, plus, ring, clover). From level 91 every board hides a **real colour picture of India**. Freed cells light up as a coloured mosaic. Clear the board and the full picture glows with confetti |
+| **Picture Pack & Album** | 14 pictures: Peacock, Bengal Tiger, Diya, Lotus, Festival Elephant, Mango, Patang, Rangoli, Taj Mahal, India Gate, Hawa Mahal, Kerala Backwaters, Kite Festival, Himalayas. The board takes the picture's outline, the win screen names it with a short fact, and it goes into your **Picture album** on the home screen |
 | **Colour & light** | Arrows are thin neon light-lines in a smooth colour gradient instead of black ink. Each arrow leaves a sparkle trail as it flies out |
-| **5 worlds** | Neon City, Sunset Bay, Deep Ocean, Firefly Forest and Cosmos. The palette changes every 10 levels |
+| **6 worlds** | Neon City, Sunset Bay, Deep Ocean, Firefly Forest, Cosmos, and Festival of Lights (levels 91–110). The palette changes every 10 levels |
 | **Flow streak** | Free arrows quickly, one after another, and each escape plays the next note of a melody (shown as "Flow ×3") |
 | **Special arrows** | **Ice** needs one tap to crack. A **padlocked** arrow waits until its **golden key** arrow is freed. A **bomb** arrow clears its neighbours when it leaves |
 | **Power-ups** | **Hint** shows one free arrow. **Reveal** lights up every free arrow for 4 s. **Shield** forgives your next mistake. Use free ones, or buy with coins |
 | **Hard but fair levels** | Level packs where each level is the hardest of 80 candidates, and every one is checked to be solvable |
-| **Genius levels** | Levels 81–90 are a separate tier: 24 × 34 boards, arrows up to 36 cells long, key chains, and **no Hint or Reveal**. Built to be beaten only by very patient, sharp players |
+| **Genius levels** | Levels 81–90 and 111–120 are a separate tier: 24 × 34 boards, arrows up to 36 cells long, key chains, and **no Hint or Reveal**. Built to be beaten only by very patient, sharp players |
 | **Zoom & pan** | Pinch, mouse wheel or the + / − buttons to zoom; drag to move. A tap that's too close to two arrows zooms in instead of risking a heart |
 | **3 modes** | **Journey** (levels with 1–3 stars), **Daily** (one new puzzle a day, bonus coins), **Zen** (no hearts, endless) |
 | **Rewards** | Stars per level (3 = no mistakes), coins, level select with your stars |
@@ -33,6 +34,8 @@ Play it: open `index.html` in a browser, or switch on GitHub Pages (Settings →
 | 12+ | Bomb arrows on every 3rd level |
 | 61+ | Big boards (18 × 25 up to 22 × 29) with zoom, arrows of 4–26 cells, key chains from 71 |
 | 81–90 | **Genius**: 24 × 34 to 26 × 36, arrows up to 36 cells, 3–4 key chains + locks, no bombs, no Hint/Reveal |
+| 91–110 | **Picture Pack**: same big-board difficulty as 61–80, every board is a hidden picture |
+| 111–120 | **Genius pictures**: Genius rules on picture boards, finishing with a 26 × 36 Himalayas |
 
 ## Levels come in packs
 
@@ -43,20 +46,25 @@ Journey levels are fixed puzzles stored in level packs, so every player gets the
 | 1 | 1–30 | `levels/pack-01.js` |
 | 2 | 31–60 | `levels/pack-02.js` |
 | 3 | 61–90 (81–90 Genius) | `levels/pack-03.js` |
+| 4 | 91–120 Picture Pack (111–120 Genius) | `levels/pack-04.js` |
 
 **To add the next pack** (needs Node.js):
 
 ```
-node tools/build-pack.js 4 91 30
+node tools/build-pack.js 5 121 30
 ```
 
-That writes `levels/pack-04.js` (levels 91–120). Then add one line to `index.html`, under the last pack line:
+That writes `levels/pack-05.js` (levels 121–150). From level 91 on, every level automatically gets a picture. Then add one line to `index.html`, under the last pack line:
 
 ```html
-<script src="levels/pack-04.js"></script>
+<script src="levels/pack-05.js"></script>
 ```
 
 When a player finishes the last level in the packs, the game shows a "Pack complete" screen and points them to Daily and Zen until the next pack arrives.
+
+### Hidden pictures (levels 91+)
+
+The pictures live in `engine/pictures.js`. Each one is drawn by a small function, not a fixed image, so it stays sharp on every board size from 18 × 20 up to 26 × 36. Tall boards get a **scene** (sky and ground included, e.g. Taj Mahal); the others get a **silhouette** (e.g. Peacock) and the board takes its outline. The arrows keep the world's neon colours, so the picture stays a surprise until it blooms. To add a picture, write one more function there and add it to the list: new packs pick it up automatically.
 
 ### How a pack is built
 
@@ -82,6 +90,8 @@ When a player finishes the last level in the packs, the game shows a "Pack compl
 | 2 | 38 | 10.9 | 6.3 | 118 | 17 |
 | 3 (61–80) | 39 | 18.4 | 9.2 | longest arrow ~24 | 7 |
 | 3 Genius (81–90) | 57 | 25.3 | 11.2 | longest arrow ~31, 3 free choices per move | 0 |
+| 4 Pictures (91–110) | 32 | 15.5 | 8.4 | longest arrow ~26 | 6 |
+| 4 Genius pictures (111–120) | 55 | 25.0 | 10.5 | longest arrow ~36 | 0 |
 
 ## Tests
 
@@ -91,26 +101,27 @@ The game rules live in `engine/rules.js` (tapping, blocking, ice, locks and keys
 npm test
 ```
 
-runs 325 checks in about a second (Node 18 or newer, nothing to install):
+runs 435 checks in about a second (Node 18 or newer, nothing to install):
 
 | Test file | What it proves |
 |---|---|
-| `tests/levels.test.js` | **Every one of the 90 levels can be finished without a mistake** (played move by move with the real rules), every level file is well-formed (no overlapping arrows, arrows stay on the board, valid lock pairs, no padlock loops), saving and loading a level changes nothing, Genius is exactly levels 81–90, and `index.html` loads every pack |
+| `tests/levels.test.js` | **Every one of the 120 levels can be finished without a mistake** (played move by move with the real rules), every level file is well-formed (no overlapping arrows, arrows stay on the board, valid lock pairs, no padlock loops), saving and loading a level changes nothing, Genius is exactly levels 81–90 and 111–120, and `index.html` loads every pack |
 | `tests/generator.test.js` | The same seed always gives the same board (so the Daily is identical on every phone), and freshly generated Daily, Zen and pack boards are always solvable |
 | `tests/rules.test.js` | Blocking, ice, padlocks and key chains, bomb blast area, hint choice, and that the solver spots a deadlocked board |
+| `tests/pictures.test.js` | All 14 pictures draw at every board size they are used on, the board outline matches the picture, levels 91–110 show all 14, no two neighbouring levels repeat a picture, and arrows never give the picture away |
 | `tests/rewards.test.js` | Hearts, Shield, Zen, stars, coins and power-up buying |
 
-`npm run test:browser` is an extra check that opens the real game in a browser and plays levels 1, 2, 9 and 12 by tapping (needs Playwright: `npm i --no-save playwright && npx playwright install chromium`). GitHub runs both on every push (see the Actions tab).
+`npm run test:browser` is an extra check that opens the real game in a browser and plays levels 1, 2, 9, 12 and 94 (a picture level) by tapping (needs Playwright: `npm i --no-save playwright && npx playwright install chromium`). GitHub runs both on every push (see the Actions tab).
 
 **After building a new level pack**, run `npm test`: it fails if the new pack has a stuck level or if you forgot to add its `<script>` line to `index.html`.
 
 ## Releases
 
-See `CHANGELOG.md`. Current version: **v0.1.0**.
+See `CHANGELOG.md`. Current version: **v0.2.0**.
 
 ## Roadmap
 
 1. Your own music and sounds in `audio/` (list in `audio/README.md`)
-2. Pixel-art pictures (animals, Indian festivals, monuments) instead of plain shapes
+2. ~~Pixel-art pictures (animals, Indian festivals, monuments) instead of plain shapes~~ Done in v0.2.0 (Picture Pack). Next: pictures in Daily and Zen too
 3. Rewarded-ad slot for extra hearts, daily streak calendar
 4. Android build with Capacitor under Medhaneeka Games

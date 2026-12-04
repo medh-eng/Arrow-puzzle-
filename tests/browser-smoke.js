@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Optional browser check (not part of `npm test`, needs Playwright: npm i -D playwright && npx playwright install chromium).
-   Serves the game, opens levels 1, 2, 9 (first padlock) and 12 (first bomb) and plays each one to the win screen by
+   Serves the game, opens levels 1, 2, 9 (first padlock), 12 (first bomb) and 94 (a hidden picture) and plays each one to the win screen by
    tapping like a player, then checks one deliberate mistake costs a heart. Run: node tests/browser-smoke.js */
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -33,10 +33,15 @@ const server = http.createServer((req, res) => {
     await page.waitForSelector('#ovWin.show', { timeout: 6000 }).catch(() => fail(`level ${n}: no win screen`));
     const st = await page.evaluate(() => ({ mistakes: __AB.level().mistakes, hearts: __AB.level().hearts }));
     if (st.mistakes !== 0 || st.hearts !== 3) fail(`level ${n}: expected a flawless clear, got ${JSON.stringify(st)}`);
+    if (n > 90) { // Picture Pack: the win screen names the picture and it lands in the album
+      const pic = await page.evaluate(() => ({ shown: !document.querySelector('#winPic').hidden, name: document.querySelector('#winPicN').textContent, album: Object.keys(JSON.parse(localStorage.arrowbloom1).album || {}) }));
+      if (!pic.shown || !pic.name || !pic.album.length) fail(`level ${n}: picture not shown on the win screen or not saved to the album`);
+      console.log(`level ${n}: ${pic.name}`);
+    }
     console.log(`level ${n}: cleared flawlessly in the browser`);
   }
   try {
-    for (const n of [1, 2, 9, 12]) await play(n); // 9 = first padlock level, 12 = first bomb level
+    for (const n of [1, 2, 9, 12, 94]) await play(n); // 9 = first padlock level, 12 = first bomb level, 94 = a Picture Pack level
     // a deliberate mistake: tap a blocked arrow on level 4
     await page.evaluate(() => { const s = JSON.parse(localStorage.arrowbloom1); s.level = 4; localStorage.arrowbloom1 = JSON.stringify(s); });
     await page.goto(`http://localhost:${port}/index.html?test`); await page.waitForTimeout(300); await page.click('#bPlay'); await page.waitForTimeout(500);

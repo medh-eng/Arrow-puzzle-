@@ -2,6 +2,22 @@
 
 All notable changes to Arrow Bloom. Versions follow [semantic versioning](https://semver.org): while the version starts with 0, the game is in early development and anything may change.
 
+## [0.2.0] - 2026-12-04
+
+The Picture Pack: hidden pictures of India instead of plain shapes.
+
+### Game
+- Level pack 4 (levels 91–120): every board hides a real colour picture that blooms as you free arrows
+- 14 pictures: Peacock, Bengal Tiger, Diya, Lotus, Festival Elephant, Mango, Patang, Rangoli (silhouettes) and Taj Mahal, India Gate, Hawa Mahal, Kerala Backwaters, Kite Festival, Himalayas (scenes)
+- The win screen names the picture with a short fact; on picture levels it waits a little longer so you can enjoy the finished picture
+- Picture album on the home screen collects every picture you reveal
+- New world: Festival of Lights (levels 91–110); levels 111–120 are Genius picture boards
+- Level select marks picture levels
+
+### Quality
+- 435 automated tests (was 325): all 120 levels solved mistake-free, plus new picture tests (every picture draws at every size, outline matches the board, no repeats next to each other, arrows never reveal the picture)
+- Browser smoke test also plays level 94 and checks the picture reaches the album
+
 ## [0.1.0] - 2026-12-01
 
 First tagged release: the core game works end to end and is covered by automated tests.
@@ -24,4 +40,5 @@ First tagged release: the core game works end to end and is covered by automated
 ### Fixed
 - A bomb's delayed blast could hit the next board if you restarted or changed level within 140 ms of it leaving
 
+[0.2.0]: https://github.com/medh-eng/Arrow-puzzle-/releases/tag/v0.2.0
 [0.1.0]: https://github.com/medh-eng/Arrow-puzzle-/releases/tag/v0.1.0
